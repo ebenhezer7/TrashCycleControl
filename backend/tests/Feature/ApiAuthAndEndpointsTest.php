@@ -77,6 +77,15 @@ class ApiAuthAndEndpointsTest extends TestCase
     }
 
     /** @test */
+    public function login_validation_fails_when_fields_missing()
+    {
+        $response = $this->postJson('/api/auth/login', []);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['email', 'password']);
+    }
+
+    /** @test */
     public function fetch_devices_without_v1_prefix()
     {
         $response = $this->getJson('/api/devices');
@@ -92,6 +101,21 @@ class ApiAuthAndEndpointsTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonStructure(['status', 'message', 'data']);
+    }
+
+    /** @test */
+    public function fetch_devices_returns_empty_array_when_no_devices_exist()
+    {
+        SensorLog::query()->delete();
+        Device::query()->delete();
+
+        $response = $this->getJson('/api/devices');
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'data' => [],
+            ]);
     }
 
     /** @test */
