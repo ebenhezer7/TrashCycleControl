@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ResolveActionRequest;
+use App\Http\Requests\StoreSensorDataRequest;
 use App\Services\DeviceService;
 use Illuminate\Http\JsonResponse;
 
@@ -28,6 +29,20 @@ class DeviceController extends Controller
             'message' => 'Daftar perangkat berhasil diambil',
             'data' => $formattedDevices,
         ], 200);
+    }
+
+    /**
+     * Menerima payload JSON telemetry sensor dari ESP32-S3 mikrokontroler.
+     */
+    public function storeSensorData(StoreSensorDataRequest $request): JsonResponse
+    {
+        $result = $this->deviceService->storeSensorData($request->validated());
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Data telemetry sensor dari ESP32-S3 berhasil disimpan.',
+            'data' => $result['log'],
+        ], 201);
     }
 
     /**

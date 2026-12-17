@@ -7,6 +7,8 @@ class DeviceModel {
   final double currentTemperature;
   final double currentHumidity;
   final double currentPressure;
+  final double soilMoisture;
+  final double distance;
   final String alertStatus;
 
   DeviceModel({
@@ -17,6 +19,8 @@ class DeviceModel {
     required this.currentTemperature,
     required this.currentHumidity,
     required this.currentPressure,
+    this.soilMoisture = 0.0,
+    this.distance = 0.0,
     this.alertStatus = 'Normal',
   });
 
@@ -39,6 +43,8 @@ class DeviceModel {
       currentPressure: (json['current_pressure'] as num?)?.toDouble() ??
           (json['pressure'] as num?)?.toDouble() ??
           0.0,
+      soilMoisture: (json['soil_moisture'] as num?)?.toDouble() ?? 0.0,
+      distance: (json['distance'] as num?)?.toDouble() ?? 0.0,
       alertStatus: json['alert_status'] as String? ?? 'Normal',
     );
   }
@@ -52,6 +58,8 @@ class DeviceModel {
       'current_temperature': currentTemperature,
       'current_humidity': currentHumidity,
       'current_pressure': currentPressure,
+      'soil_moisture': soilMoisture,
+      'distance': distance,
       'alert_status': alertStatus,
     };
   }
@@ -64,6 +72,8 @@ class DeviceModel {
     double? currentTemperature,
     double? currentHumidity,
     double? currentPressure,
+    double? soilMoisture,
+    double? distance,
     String? alertStatus,
   }) {
     return DeviceModel(
@@ -74,6 +84,8 @@ class DeviceModel {
       currentTemperature: currentTemperature ?? this.currentTemperature,
       currentHumidity: currentHumidity ?? this.currentHumidity,
       currentPressure: currentPressure ?? this.currentPressure,
+      soilMoisture: soilMoisture ?? this.soilMoisture,
+      distance: distance ?? this.distance,
       alertStatus: alertStatus ?? this.alertStatus,
     );
   }

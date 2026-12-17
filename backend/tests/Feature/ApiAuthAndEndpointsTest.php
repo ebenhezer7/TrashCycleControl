@@ -119,6 +119,48 @@ class ApiAuthAndEndpointsTest extends TestCase
     }
 
     /** @test */
+    public function post_esp32_sensor_data_success_without_v1_prefix()
+    {
+        $device = Device::first();
+
+        $response = $this->postJson('/api/sensor-data', [
+            'device_id' => $device->id,
+            'temperature' => 45.2,
+            'humidity' => 65.0,
+            'soil_moisture' => 42.0,
+            'distance' => 18.5,
+            'pressure' => 0.12,
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJson(['status' => 'success']);
+
+        $this->assertDatabaseHas('sensor_logs', [
+            'device_id' => $device->id,
+            'temperature' => 45.2,
+            'soil_moisture' => 42.0,
+        ]);
+    }
+
+    /** @test */
+    public function post_esp32_sensor_data_success_with_v1_prefix()
+    {
+        $device = Device::first();
+
+        $response = $this->postJson('/api/v1/sensor-data', [
+            'device_id' => $device->id,
+            'temperature' => 45.2,
+            'humidity' => 65.0,
+            'soil_moisture' => 42.0,
+            'distance' => 18.5,
+            'pressure' => 0.12,
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJson(['status' => 'success']);
+    }
+
+    /** @test */
     public function resolve_action_without_v1_prefix()
     {
         $device = Device::first();

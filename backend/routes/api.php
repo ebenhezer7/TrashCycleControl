@@ -21,6 +21,10 @@ $registerRoutes = function () {
     Route::get('/devices', [DeviceController::class, 'index']);
     Route::post('/actions', [DeviceController::class, 'resolveAction']);
 
+    // ESP32-S3 IoT Sensor Data Ingestion Endpoints
+    Route::post('/sensor-data', [DeviceController::class, 'storeSensorData']);
+    Route::post('/devices/telemetry', [DeviceController::class, 'storeSensorData']);
+
     // User Profile Routes
     Route::post('/user/profile', [ProfileController::class, 'update']);
 };

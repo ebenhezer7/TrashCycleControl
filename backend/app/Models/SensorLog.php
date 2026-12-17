@@ -14,6 +14,8 @@ class SensorLog extends Model
         'device_id',
         'temperature',
         'humidity',
+        'soil_moisture',
+        'distance',
         'pressure',
         'alert_status',
     ];
