@@ -5,7 +5,9 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="a9991d44-7ed1-47eb-980b-efbeecae34a1" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/mobile/lib/features/dashboard/data/models/device_model.dart" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/lib/features/dashboard/data/models/device_model.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/IOT/esp32_s3_sensor_node/esp32_s3_sensor_node.ino" beforeDir="false" afterPath="$PROJECT_DIR$/IOT/esp32_s3_sensor_node/esp32_s3_sensor_node.ino" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/mobile/lib/core/constants/api_constants.dart" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/lib/core/constants/api_constants.dart" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

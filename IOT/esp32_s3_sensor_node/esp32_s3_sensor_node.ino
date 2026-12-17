@@ -34,7 +34,7 @@ const unsigned long SEND_INTERVAL_MS = 5000;
 // ============================================================================
 // A. Soil Moisture Sensor v1.2 (Capacitive)
 #define SOIL_MOISTURE_PIN 1   // GPIO 1 (ADC1_CH0 pada ESP32-S3)
-const int DRY_VALUE = 3500;   // Nilai ADC saat tanah/kompos KERING
+const int DRY_VALUE = 2800;   // Nilai ADC saat tanah/kompos KERING
 const int WET_VALUE = 1500;   // Nilai ADC saat tanah/kompos BASAH
 
 // B. DHT22 Temperature & Humidity Sensor
