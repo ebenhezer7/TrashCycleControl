@@ -30,9 +30,11 @@ class _ScannerViewState extends State<ScannerView> {
     _checkPermission();
   }
 
+  /// Memeriksa dan meminta izin akses kamera (Permission.camera.request())
   Future<void> _checkPermission() async {
     setState(() => _isCheckingPermission = true);
     final status = await Permission.camera.request();
+    if (!mounted) return;
     setState(() {
       _cameraPermissionStatus = status;
       _isCheckingPermission = false;
@@ -84,6 +86,7 @@ class _ScannerViewState extends State<ScannerView> {
   }
 
   Widget _buildBody() {
+    // 1. Loading State
     if (_isCheckingPermission) {
       return const Center(
         child: Column(
@@ -100,6 +103,52 @@ class _ScannerViewState extends State<ScannerView> {
       );
     }
 
+    // 2. Permanently Denied State
+    if (_cameraPermissionStatus.isPermanentlyDenied) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.no_photography_outlined, size: 64, color: scadaAlert),
+              const SizedBox(height: 16),
+              const Text(
+                'IZIN KAMERA DIBLOKIR',
+                style: TextStyle(
+                  color: scadaTextPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Izin kamera telah ditolak secara permanen. Buka pengaturan aplikasi untuk memberikan izin secara manual.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scadaTextSecondary),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () => openAppSettings(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scadaNormal,
+                  foregroundColor: Colors.black,
+                ),
+                icon: const Icon(Icons.settings),
+                label: const Text('BUKA PENGATURAN APLIKASI'),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => Navigator.pop(context, null),
+                child: const Text('BATALKAN', style: TextStyle(color: scadaTextSecondary)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 3. Denied State
     if (!_cameraPermissionStatus.isGranted) {
       return Center(
         child: Padding(
@@ -144,6 +193,7 @@ class _ScannerViewState extends State<ScannerView> {
       );
     }
 
+    // 4. Granted State (Render Live Camera Scanner)
     return Stack(
       children: [
         MobileScanner(

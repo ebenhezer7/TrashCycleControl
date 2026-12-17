@@ -58,21 +58,32 @@ class ApiService {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         String? token;
+        Map<String, dynamic>? userObj;
         if (decodedBody is Map<String, dynamic>) {
           token = decodedBody['token'] as String? ??
               decodedBody['access_token'] as String? ??
               decodedBody['data']?['token'] as String?;
+          userObj = decodedBody['user'] as Map<String, dynamic>? ??
+              decodedBody['data']?['user'] as Map<String, dynamic>?;
         }
 
         if (token != null && token.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(tokenKey, token);
 
-          Log.info('Login berhasil. Token tersimpan.');
+          if (userObj != null) {
+            if (userObj.containsKey('id')) await prefs.setString('user_id', userObj['id'].toString());
+            if (userObj.containsKey('name')) await prefs.setString('user_name', userObj['name'].toString());
+            if (userObj.containsKey('email')) await prefs.setString('user_email', userObj['email'].toString());
+            if (userObj.containsKey('role')) await prefs.setString('user_role', userObj['role'].toString());
+          }
+
+          Log.info('Login berhasil. Token & Session User (${userObj?['role']}) tersimpan.');
           return {
             'success': true,
             'message': 'Login berhasil',
             'token': token,
+            'role': userObj?['role'] ?? 'teknisi',
           };
         } else {
           Log.warning('Response 200/201 tanpa token.');
@@ -231,5 +242,161 @@ class ApiService {
 
   Future<bool> postActionLog(String deviceId, String action) async {
     return resolveAction(deviceId, action);
+  }
+
+  /// 4. Absen Masuk (Clock-In) dengan deskripsi kegiatan
+  Future<Map<String, dynamic>> clockIn(String clockInActivity) async {
+    final Uri url = Uri.parse('$baseUrl/attendances/clock-in');
+
+    try {
+      final headers = await _getHeaders();
+      final response = await _client
+          .post(
+            url,
+            headers: headers,
+            body: json.encode({'clock_in_activity': clockInActivity}),
+          )
+          .timeout(timeoutDuration);
+
+      final decoded = json.decode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {'success': true, 'message': decoded['message'] ?? 'Absen masuk berhasil.'};
+      } else {
+        String msg = 'Gagal melakukan absen masuk.';
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['message'] != null) msg = decoded['message'].toString();
+          if (decoded['errors']?['clock_in_activity'] != null) {
+            msg = (decoded['errors']['clock_in_activity'] as List).first.toString();
+          } else if (decoded['errors']?['attendance'] != null) {
+            msg = (decoded['errors']['attendance'] as List).first.toString();
+          }
+        }
+        return {'success': false, 'message': msg};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Terjadi kesalahan: $e'};
+    }
+  }
+
+  /// 5. Absen Pulang (Clock-Out) dengan laporan kegiatan
+  Future<Map<String, dynamic>> clockOut({
+    required String clockOutActivity,
+    required bool hasIssue,
+    String? issueSolution,
+    required String tomorrowPlan,
+  }) async {
+    final Uri url = Uri.parse('$baseUrl/attendances/clock-out');
+
+    try {
+      final headers = await _getHeaders();
+      final payload = {
+        'clock_out_activity': clockOutActivity,
+        'has_issue': hasIssue,
+        'issue_solution': issueSolution ?? '',
+        'tomorrow_plan': tomorrowPlan,
+      };
+
+      final response = await _client
+          .post(
+            url,
+            headers: headers,
+            body: json.encode(payload),
+          )
+          .timeout(timeoutDuration);
+
+      final decoded = json.decode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {'success': true, 'message': decoded['message'] ?? 'Absen pulang berhasil.'};
+      } else {
+        String msg = 'Gagal melakukan absen pulang.';
+        if (decoded is Map<String, dynamic>) {
+          if (decoded['message'] != null) msg = decoded['message'].toString();
+          if (decoded['errors']?['attendance'] != null) {
+            msg = (decoded['errors']['attendance'] as List).first.toString();
+          } else if (decoded['errors']?['clock_out_activity'] != null) {
+            msg = (decoded['errors']['clock_out_activity'] as List).first.toString();
+          } else if (decoded['errors']?['tomorrow_plan'] != null) {
+            msg = (decoded['errors']['tomorrow_plan'] as List).first.toString();
+          } else if (decoded['errors']?['issue_solution'] != null) {
+            msg = (decoded['errors']['issue_solution'] as List).first.toString();
+          }
+        }
+        return {'success': false, 'message': msg};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Terjadi kesalahan: $e'};
+    }
+  }
+
+  /// 6. Mengambil daftar/riwayat absensi sesuai role RBAC
+  Future<List<Map<String, dynamic>>> fetchAttendances() async {
+    final Uri url = Uri.parse('$baseUrl/attendances');
+
+    try {
+      final headers = await _getHeaders();
+      final response = await _client.get(url, headers: headers).timeout(timeoutDuration);
+
+      if (response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic> && decoded.containsKey('data')) {
+          return List<Map<String, dynamic>>.from(decoded['data']);
+        }
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// 7. Mengambil daftar user (Khusus Admin)
+  Future<List<Map<String, dynamic>>> fetchUsers() async {
+    final Uri url = Uri.parse('$baseUrl/users');
+
+    try {
+      final headers = await _getHeaders();
+      final response = await _client.get(url, headers: headers).timeout(timeoutDuration);
+
+      if (response.statusCode == 200) {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic> && decoded.containsKey('data')) {
+          return List<Map<String, dynamic>>.from(decoded['data']);
+        }
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// 8. Menambah user baru (Khusus Admin)
+  Future<Map<String, dynamic>> createUser(String name, String email, String password, String role) async {
+    final Uri url = Uri.parse('$baseUrl/users');
+
+    try {
+      final headers = await _getHeaders();
+      final payload = {
+        'name': name,
+        'email': email,
+        'password': password,
+        'role': role,
+      };
+
+      final response = await _client.post(url, headers: headers, body: json.encode(payload)).timeout(timeoutDuration);
+      final decoded = json.decode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {'success': true, 'message': decoded['message'] ?? 'User baru berhasil dibuat.'};
+      } else {
+        String msg = 'Gagal membuat user.';
+        if (decoded is Map<String, dynamic> && decoded['message'] != null) {
+          msg = decoded['message'].toString();
+        }
+        return {'success': false, 'message': msg};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Terjadi kesalahan: $e'};
+    }
   }
 }

@@ -24,9 +24,17 @@ class CheckRole
             ], 401);
         }
 
-        $userRole = strtolower($user->role ?? 'operator');
+        $userRole = strtolower($user->role ?? 'teknisi');
+        $allowedRoles = array_map('strtolower', $roles);
 
-        if (!in_array($userRole, array_map('strtolower', $roles))) {
+        if (in_array('admin', $allowedRoles) && !in_array('superadmin', $allowedRoles)) {
+            $allowedRoles[] = 'superadmin';
+        }
+        if (in_array('superadmin', $allowedRoles) && !in_array('admin', $allowedRoles)) {
+            $allowedRoles[] = 'admin';
+        }
+
+        if (!in_array($userRole, $allowedRoles)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Akses ditolak. Anda tidak memiliki izin untuk melakukan tindakan ini.',
