@@ -31,6 +31,8 @@ class Device extends Model
      */
     public function latestSensorLog(): HasOne
     {
-        return $this->hasOne(SensorLog::class)->latestOfMany();
+        return $this->hasOne(SensorLog::class)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 }

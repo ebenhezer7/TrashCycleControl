@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Device;
+use App\Models\SensorLog;
 
 class DeviceService
 {
@@ -11,10 +12,10 @@ class DeviceService
      */
     public function getAllDevicesFormatted()
     {
-        $devices = Device::with('latestSensorLog')->get();
+        $devices = Device::all();
 
         return $devices->map(function ($device) {
-            $latestLog = $device->latestSensorLog;
+            $latestLog = $this->getLatestSensorLog($device);
 
             return [
                 'id' => (string) $device->id,
@@ -86,7 +87,7 @@ class DeviceService
         $device = Device::findOrFail($deviceId);
         $device->update(['status' => 'operational']);
 
-        $latestLog = $device->latestSensorLog;
+        $latestLog = $this->getLatestSensorLog($device);
         if ($latestLog) {
             $latestLog->update([
                 'alert_status' => 'Normal',
@@ -96,5 +97,16 @@ class DeviceService
         }
 
         return true;
+    }
+
+    /**
+     * Mengambil log paling baru secara deterministik, termasuk saat created_at sama.
+     */
+    private function getLatestSensorLog(Device $device): ?SensorLog
+    {
+        return SensorLog::where('device_id', $device->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
     }
 }

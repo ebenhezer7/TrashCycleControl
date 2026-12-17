@@ -47,7 +47,7 @@ class AttendanceAndRbacTest extends TestCase
     public function clock_in_success_1x_per_day()
     {
         $response = $this->actingAs($this->teknisi, 'sanctum')
-            ->postJson('/api/attendances/clock-in');
+            ->postJson('/api/attendances/clock-in', ['clock_in_activity' => 'Memeriksa dashboard sensor.']);
 
         $response->assertStatus(200)
             ->assertJson(['status' => 'success']);
@@ -61,9 +61,9 @@ class AttendanceAndRbacTest extends TestCase
     /** @test */
     public function duplicate_clock_in_fails_with_422()
     {
-        $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-in');
+        $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-in', ['clock_in_activity' => 'Memeriksa perangkat.']);
 
-        $response = $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-in');
+        $response = $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-in', ['clock_in_activity' => 'Memeriksa perangkat lagi.']);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['attendance']);
@@ -73,7 +73,7 @@ class AttendanceAndRbacTest extends TestCase
     public function clock_out_without_clock_in_fails_with_422()
     {
         $response = $this->actingAs($this->teknisi, 'sanctum')
-            ->postJson('/api/attendances/clock-out');
+            ->postJson('/api/attendances/clock-out', ['clock_out_activity' => 'Menyelesaikan pekerjaan.', 'has_issue' => false, 'tomorrow_plan' => 'Melanjutkan monitoring.']);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['attendance']);
@@ -89,7 +89,7 @@ class AttendanceAndRbacTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->teknisi, 'sanctum')
-            ->postJson('/api/attendances/clock-out');
+            ->postJson('/api/attendances/clock-out', ['clock_out_activity' => 'Menyelesaikan pekerjaan.', 'has_issue' => false, 'tomorrow_plan' => 'Melanjutkan monitoring.']);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['attendance']);
@@ -105,10 +105,46 @@ class AttendanceAndRbacTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->teknisi, 'sanctum')
-            ->postJson('/api/attendances/clock-out');
+            ->postJson('/api/attendances/clock-out', ['clock_out_activity' => 'Menyelesaikan pekerjaan.', 'has_issue' => false, 'tomorrow_plan' => 'Melanjutkan monitoring.']);
 
         $response->assertStatus(200)
             ->assertJson(['status' => 'success']);
+    }
+
+    /** @test */
+    public function attendance_reports_require_all_fields_and_conditional_solution()
+    {
+        $response = $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-in', []);
+        $response->assertStatus(422)->assertJsonValidationErrors(['clock_in_activity']);
+
+        Attendance::create(['user_id' => $this->teknisi->id, 'date' => Carbon::today(), 'clock_in_at' => Carbon::now()->subHours(9)]);
+        $response = $this->actingAs($this->teknisi, 'sanctum')->postJson('/api/attendances/clock-out', [
+            'clock_out_activity' => 'Selesai inspeksi.', 'has_issue' => true, 'tomorrow_plan' => 'Lanjut inspeksi.',
+        ]);
+        $response->assertStatus(422)->assertJsonValidationErrors(['issue_solution']);
+    }
+
+    /** @test */
+    public function bearer_token_can_access_attendance_endpoint()
+    {
+        $token = $this->teknisi->createToken('test')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/attendances')->assertOk();
+    }
+
+    /** @test */
+    public function only_admin_and_superadmin_can_manage_users()
+    {
+        foreach ([$this->teknisi, $this->supervisor] as $user) {
+            $this->actingAs($user, 'sanctum')->postJson('/api/users', [
+                'name' => 'Ditolak', 'email' => uniqid().'@example.com', 'password' => 'password123', 'role' => 'teknisi',
+            ])->assertForbidden();
+        }
+
+        $this->actingAs($this->admin, 'sanctum')->postJson('/api/users', [
+            'name' => 'User Baru', 'email' => 'baru@example.com', 'password' => 'password123', 'role' => 'teknisi',
+        ])->assertCreated();
+        $this->assertDatabaseHas('users', ['email' => 'baru@example.com', 'role' => 'teknisi']);
     }
 
     /** @test */

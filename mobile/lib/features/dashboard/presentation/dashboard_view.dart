@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/scada_colors.dart';
 import '../../../core/network/api_service.dart';
 import '../../../core/services/notification_service.dart';
 import '../../auth/presentation/login_view.dart';
 import '../../notifications/presentation/notification_view.dart';
 import '../data/models/device_model.dart';
+import 'device_detail_view.dart';
 
 class DashboardView extends StatefulWidget {
   const DashboardView({super.key});
@@ -44,6 +46,14 @@ class _DashboardViewState extends State<DashboardView> {
     });
   }
 
+  Future<void> _openDevice(DeviceModel device) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DeviceDetailView(device: device)),
+    );
+    if (mounted) _refreshDevices();
+  }
+
   String _formatTimestamp(DateTime dt) {
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
@@ -64,7 +74,9 @@ class _DashboardViewState extends State<DashboardView> {
           );
         }
       } else {
-        _notifiedDeviceAlerts.removeWhere((key) => key.startsWith('${device.id}_'));
+        _notifiedDeviceAlerts.removeWhere(
+          (key) => key.startsWith('${device.id}_'),
+        );
       }
     }
   }
@@ -89,7 +101,9 @@ class _DashboardViewState extends State<DashboardView> {
       if (success) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Perbaikan untuk ${device.name} berhasil ditandai selesai!'),
+            content: Text(
+              'Perbaikan untuk ${device.name} berhasil ditandai selesai!',
+            ),
             backgroundColor: scadaNormal,
             behavior: SnackBarBehavior.floating,
           ),
@@ -98,7 +112,9 @@ class _DashboardViewState extends State<DashboardView> {
       } else {
         messenger.showSnackBar(
           const SnackBar(
-            content: Text('Gagal mengirim tindakan perbaikan ke server. Silakan coba lagi.'),
+            content: Text(
+              'Gagal mengirim tindakan perbaikan ke server. Silakan coba lagi.',
+            ),
             backgroundColor: scadaAlert,
             behavior: SnackBarBehavior.floating,
           ),
@@ -204,7 +220,9 @@ class _DashboardViewState extends State<DashboardView> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const NotificationView()),
+                MaterialPageRoute(
+                  builder: (context) => const NotificationView(),
+                ),
               );
             },
           ),
@@ -239,7 +257,10 @@ class _DashboardViewState extends State<DashboardView> {
             }
 
             if (snapshot.hasError) {
-              final errorMessage = snapshot.error.toString().replaceAll('Exception: ', '');
+              final errorMessage = snapshot.error.toString().replaceAll(
+                'Exception: ',
+                '',
+              );
 
               if (errorMessage.contains('Sesi habis')) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -309,7 +330,11 @@ class _DashboardViewState extends State<DashboardView> {
                   shrinkWrap: true,
                   padding: const EdgeInsets.all(24.0),
                   children: [
-                    const Icon(Icons.devices_other, size: 64, color: Color(0xFF8B98A9)),
+                    const Icon(
+                      Icons.devices_other,
+                      size: 64,
+                      color: Color(0xFF8B98A9),
+                    ),
                     const SizedBox(height: 16),
                     const Text(
                       'Data kosong',
@@ -327,7 +352,7 @@ class _DashboardViewState extends State<DashboardView> {
                         icon: const Icon(Icons.refresh),
                         label: const Text('REFRESH'),
                       ),
-                    )
+                    ),
                   ],
                 ),
               );
@@ -350,14 +375,21 @@ class _DashboardViewState extends State<DashboardView> {
             return Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
                   color: scadaAppBarBg.withAlpha(120),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.access_time_rounded, size: 14, color: Color(0xFF8B98A9)),
+                          const Icon(
+                            Icons.access_time_rounded,
+                            size: 14,
+                            color: Color(0xFF8B98A9),
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             'Update Terakhir: ${_formatTimestamp(_lastUpdated)} WIB',
@@ -382,7 +414,10 @@ class _DashboardViewState extends State<DashboardView> {
                 ),
 
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 6.0,
+                  ),
                   color: scadaAppBarBg.withAlpha(80),
                   child: Row(
                     children: [
@@ -409,7 +444,10 @@ class _DashboardViewState extends State<DashboardView> {
                       ? Center(
                           child: Text(
                             'Tidak ada mesin dengan status "$_selectedFilter"',
-                            style: const TextStyle(color: Color(0xFF8B98A9), fontSize: 14),
+                            style: const TextStyle(
+                              color: Color(0xFF8B98A9),
+                              fontSize: 14,
+                            ),
                           ),
                         )
                       : LayoutBuilder(
@@ -417,19 +455,23 @@ class _DashboardViewState extends State<DashboardView> {
                             if (constraints.maxWidth > 600) {
                               return GridView.builder(
                                 padding: const EdgeInsets.all(16.0),
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 1.15,
-                                  crossAxisSpacing: 16,
-                                  mainAxisSpacing: 16,
-                                ),
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      childAspectRatio: 1.15,
+                                      crossAxisSpacing: 16,
+                                      mainAxisSpacing: 16,
+                                    ),
                                 itemCount: filteredDevices.length,
                                 itemBuilder: (context, index) {
                                   final device = filteredDevices[index];
                                   return DeviceCard(
                                     device: device,
-                                    isResolving: _resolvingDeviceIds.contains(device.id),
+                                    isResolving: _resolvingDeviceIds.contains(
+                                      device.id,
+                                    ),
                                     onResolve: () => _handleResolve(device),
+                                    onTap: () => _openDevice(device),
                                   );
                                 },
                               );
@@ -442,8 +484,11 @@ class _DashboardViewState extends State<DashboardView> {
                                 final device = filteredDevices[index];
                                 return DeviceCard(
                                   device: device,
-                                  isResolving: _resolvingDeviceIds.contains(device.id),
+                                  isResolving: _resolvingDeviceIds.contains(
+                                    device.id,
+                                  ),
                                   onResolve: () => _handleResolve(device),
+                                  onTap: () => _openDevice(device),
                                 );
                               },
                             );
@@ -463,6 +508,7 @@ class DeviceCard extends StatelessWidget {
   final DeviceModel device;
   final bool isResolving;
   final VoidCallback onResolve;
+  final VoidCallback onTap;
 
   static const Color scadaCardBg = ScadaColors.scadaCardBg;
   static const Color scadaHeaderBg = ScadaColors.scadaHeaderBg;
@@ -477,6 +523,7 @@ class DeviceCard extends StatelessWidget {
     required this.device,
     required this.isResolving,
     required this.onResolve,
+    required this.onTap,
   });
 
   @override
@@ -484,220 +531,260 @@ class DeviceCard extends StatelessWidget {
     final isAlert = device.hasAlert;
 
     return Semantics(
-      label: 'Perangkat Daur Ulang ${device.name}, Status ${device.alertStatus}. Suhu ${device.currentTemperature.toStringAsFixed(1)} derajat Celsius, Kelembapan ${device.currentHumidity.toStringAsFixed(1)} persen, Tekanan ${device.currentPressure.toStringAsFixed(2)} bar.',
-      child: Card(
-        elevation: 4,
-        color: scadaCardBg,
-        margin: const EdgeInsets.only(bottom: 16.0),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: isAlert ? scadaAlert : scadaBorder,
-            width: isAlert ? 1.8 : 1.0,
+      label:
+          'Perangkat Daur Ulang ${device.name}, Status ${device.alertStatus}. Suhu ${device.currentTemperature.toStringAsFixed(1)} derajat Celsius, Kelembapan ${device.currentHumidity.toStringAsFixed(1)} persen, Tekanan ${device.currentPressure.toStringAsFixed(2)} bar.',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Card(
+          elevation: 4,
+          color: scadaCardBg,
+          margin: const EdgeInsets.only(bottom: 16.0),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: isAlert ? scadaAlert : scadaBorder,
+              width: isAlert ? 1.8 : 1.0,
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isAlert ? scadaAlert.withAlpha(38) : scadaHeaderBg,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(12),
-                  topRight: Radius.circular(12),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    _getToolIcon(device.type),
-                    color: isAlert ? scadaAlert : scadaNormal,
-                    size: 26,
-                  ),
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          device.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: isAlert ? scadaAlert : scadaTextPrimary,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Tipe: ${device.type}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: scadaTextSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  if (isAlert)
-                    Semantics(
-                      label: 'Peringatan ${device.alertStatus}',
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: scadaAlert,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.warning_amber_rounded, size: 14, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text(
-                              device.alertStatus,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Semantics(
-                      label: 'Status Normal',
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: scadaNormal.withAlpha(38),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: scadaNormal.withAlpha(102)),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.check_circle_outline, size: 14, color: scadaNormal),
-                            SizedBox(width: 4),
-                            Text(
-                              'NORMAL',
-                              style: TextStyle(
-                                color: scadaNormal,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  _buildSensorRow(
-                    label: 'Suhu',
-                    value: '${device.currentTemperature.toStringAsFixed(1)} °C',
-                    icon: Icons.thermostat,
-                    color: device.currentTemperature > 80 ? scadaAlert : scadaNormal,
-                  ),
-                  const Divider(color: scadaBorder, height: 16),
-                  _buildSensorRow(
-                    label: 'Kelembapan',
-                    value: '${device.currentHumidity.toStringAsFixed(1)} %',
-                    icon: Icons.water_drop,
-                    color: device.currentHumidity < 35 ? scadaAlert : scadaNormal,
-                  ),
-                  const Divider(color: scadaBorder, height: 16),
-                  _buildSensorRow(
-                    label: 'Tekanan',
-                    value: '${device.currentPressure.toStringAsFixed(2)} bar',
-                    icon: Icons.speed,
-                    color: device.currentPressure > 0.5 ? scadaAlert : scadaNormal,
-                  ),
-                ],
-              ),
-            ),
-
-            if (isAlert) ...[
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: scadaAlert.withAlpha(30),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: scadaAlert.withAlpha(102)),
+                  color: isAlert ? scadaAlert.withAlpha(38) : scadaHeaderBg,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(12),
+                    topRight: Radius.circular(12),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.lightbulb_outline, color: scadaAlert, size: 18),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Rekomendasi: Periksa parameter alat dan lakukan pemulihan.',
+                    Icon(
+                      _getToolIcon(device.type),
+                      color: isAlert ? scadaAlert : scadaNormal,
+                      size: 26,
+                    ),
+                    const SizedBox(width: 12),
+
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            device.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: scadaAlert,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: isAlert ? scadaAlert : scadaTextPrimary,
+                              letterSpacing: 0.5,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tipe: ${device.type}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: scadaTextSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 42,
-                      child: FilledButton.icon(
-                        onPressed: isResolving ? null : onResolve,
-                        icon: isResolving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.check_circle_outline, size: 18),
-                        label: isResolving
-                            ? const Text('MEMPROSES RESOLVE...', style: TextStyle(fontSize: 12))
-                            : const Text(
-                                'TANDAI SELESAI (RESOLVE)',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+
+                    const SizedBox(width: 8),
+
+                    if (isAlert)
+                      Semantics(
+                        label: 'Peringatan ${device.alertStatus}',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scadaAlert,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 14,
+                                color: Colors.white,
                               ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scadaAlert,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                              const SizedBox(width: 4),
+                              Text(
+                                device.alertStatus,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Semantics(
+                        label: 'Status Normal',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scadaNormal.withAlpha(38),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: scadaNormal.withAlpha(102),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline,
+                                size: 14,
+                                color: scadaNormal,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'NORMAL',
+                                style: TextStyle(
+                                  color: scadaNormal,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    _buildSensorRow(
+                      label: 'Suhu',
+                      value:
+                          '${device.currentTemperature.toStringAsFixed(1)} °C',
+                      icon: Icons.thermostat,
+                      color: device.currentTemperature > 80
+                          ? scadaAlert
+                          : scadaNormal,
+                    ),
+                    const Divider(color: scadaBorder, height: 16),
+                    _buildSensorRow(
+                      label: 'Kelembapan',
+                      value: '${device.currentHumidity.toStringAsFixed(1)} %',
+                      icon: Icons.water_drop,
+                      color: device.currentHumidity < 35
+                          ? scadaAlert
+                          : scadaNormal,
+                    ),
+                    const Divider(color: scadaBorder, height: 16),
+                    _buildSensorRow(
+                      label: 'Tekanan',
+                      value: '${device.currentPressure.toStringAsFixed(2)} bar',
+                      icon: Icons.speed,
+                      color: device.currentPressure > 0.5
+                          ? scadaAlert
+                          : scadaNormal,
                     ),
                   ],
                 ),
               ),
+
+              if (isAlert) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scadaAlert.withAlpha(30),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: scadaAlert.withAlpha(102)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.lightbulb_outline,
+                            color: scadaAlert,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Rekomendasi: Periksa parameter alat dan lakukan pemulihan.',
+                              style: TextStyle(
+                                color: scadaAlert,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 42,
+                        child: FilledButton.icon(
+                          onPressed: isResolving ? null : onResolve,
+                          icon: isResolving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 18,
+                                ),
+                          label: isResolving
+                              ? const Text(
+                                  'MEMPROSES RESOLVE...',
+                                  style: TextStyle(fontSize: 12),
+                                )
+                              : const Text(
+                                  'TANDAI SELESAI (RESOLVE)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: scadaAlert,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -718,10 +805,7 @@ class DeviceCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: const TextStyle(
-                fontSize: 14,
-                color: scadaTextPrimary,
-              ),
+              style: const TextStyle(fontSize: 14, color: scadaTextPrimary),
             ),
           ],
         ),
@@ -744,7 +828,8 @@ class DeviceCard extends StatelessWidget {
       return Icons.local_fire_department;
     } else if (lowerType.contains('compost')) {
       return Icons.eco;
-    } else if (lowerType.contains('pirolisis') || lowerType.contains('pyrolysis')) {
+    } else if (lowerType.contains('pirolisis') ||
+        lowerType.contains('pyrolysis')) {
       return Icons.settings_input_component;
     }
     return Icons.sensors;

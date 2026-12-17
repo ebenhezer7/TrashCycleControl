@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/constants/scada_colors.dart';
 import '../../../core/network/api_service.dart';
 
@@ -21,6 +22,7 @@ class _NotesViewState extends State<NotesView> {
   String _currentUserName = 'Petugas SCADA';
   String? _clockInTimeToday;
   String? _clockOutTimeToday;
+  String? _clockInActivityToday;
 
   static const Color scadaBg = ScadaColors.scadaBg;
   static const Color scadaAppBarBg = ScadaColors.scadaAppBarBg;
@@ -53,6 +55,7 @@ class _NotesViewState extends State<NotesView> {
       if (att['date'] == todayStr && att['user_name'] == userName) {
         todayIn = att['clock_in_at'];
         todayOut = att['clock_out_at'];
+        _clockInActivityToday = att['clock_in_activity']?.toString();
         break;
       }
     }
@@ -70,9 +73,15 @@ class _NotesViewState extends State<NotesView> {
 
   Future<void> _handleClockIn() async {
     if (_isClockingIn) return;
+    final activity = await _showTextDialog(
+      'Absen Masuk',
+      'Apa kegiatan hari ini?',
+      initialValue: _clockInActivityToday,
+    );
+    if (activity == null) return;
     setState(() => _isClockingIn = true);
 
-    final res = await _apiService.clockIn();
+    final res = await _apiService.clockIn(activity);
     if (!mounted) return;
     setState(() => _isClockingIn = false);
 
@@ -89,9 +98,16 @@ class _NotesViewState extends State<NotesView> {
 
   Future<void> _handleClockOut() async {
     if (_isClockingOut) return;
+    final report = await _showClockOutDialog();
+    if (report == null) return;
     setState(() => _isClockingOut = true);
 
-    final res = await _apiService.clockOut();
+    final res = await _apiService.clockOut(
+      clockOutActivity: report['activity']!,
+      hasIssue: report['hasIssue'] == 'true',
+      issueSolution: report['solution'],
+      tomorrowPlan: report['tomorrow']!,
+    );
     if (!mounted) return;
     setState(() => _isClockingOut = false);
 
@@ -104,6 +120,122 @@ class _NotesViewState extends State<NotesView> {
       ),
     );
     _loadData();
+  }
+
+  Future<String?> _showTextDialog(
+    String title,
+    String label, {
+    String? initialValue,
+  }) async {
+    final controller = TextEditingController(text: initialValue ?? '');
+    final formKey = GlobalKey<FormState>();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            maxLines: 4,
+            autofocus: true,
+            decoration: InputDecoration(labelText: label),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('BATAL'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate())
+                Navigator.pop(context, controller.text.trim());
+            },
+            child: const Text('KIRIM'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<Map<String, String>?> _showClockOutDialog() async {
+    final activity = TextEditingController(text: _clockInActivityToday ?? '');
+    final solution = TextEditingController();
+    final tomorrow = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool hasIssue = false;
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Absen Pulang'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: activity,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Apa kegiatan hari ini?',
+                    ),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Apakah ada kendala?'),
+                    value: hasIssue,
+                    onChanged: (v) => setDialogState(() => hasIssue = v),
+                  ),
+                  if (hasIssue)
+                    TextFormField(
+                      controller: solution,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Jika iya, bagaimana anda menyelesaikan kendala tersebut?',
+                      ),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                    ),
+                  TextFormField(
+                    controller: tomorrow,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Apa kegiatan di esok hari?',
+                    ),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('BATAL'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate())
+                  Navigator.pop(context, {
+                    'activity': activity.text.trim(),
+                    'hasIssue': '$hasIssue',
+                    'solution': solution.text.trim(),
+                    'tomorrow': tomorrow.text.trim(),
+                  });
+              },
+              child: const Text('KIRIM'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -127,7 +259,11 @@ class _NotesViewState extends State<NotesView> {
               ),
             ),
             Text(
-              'Akses: ${isAdmin ? "ADMIN (SEMUA DATA)" : isSupervisor ? "SUPERVISOR (TEKNISI + PRIBADI)" : "TEKNISI (PRIBADI)"}',
+              'Akses: ${isAdmin
+                  ? "ADMIN (SEMUA DATA)"
+                  : isSupervisor
+                  ? "SUPERVISOR (TEKNISI + PRIBADI)"
+                  : "TEKNISI (PRIBADI)"}',
               style: const TextStyle(
                 color: scadaNormal,
                 fontSize: 11,
@@ -169,7 +305,11 @@ class _NotesViewState extends State<NotesView> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.access_time_filled, color: scadaNormal, size: 20),
+                              const Icon(
+                                Icons.access_time_filled,
+                                color: scadaNormal,
+                                size: 20,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 'ABSENSI HARI INI ($_currentUserName)',
@@ -193,13 +333,30 @@ class _NotesViewState extends State<NotesView> {
                                     border: Border.all(color: scadaBorder),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Jam Masuk', style: TextStyle(fontSize: 11, color: scadaTextSecondary)),
+                                      const Text(
+                                        'Jam Masuk',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: scadaTextSecondary,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        _clockInTimeToday != null ? _clockInTimeToday!.substring(11, 16) : '--:--',
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: scadaNormal, fontFamily: 'monospace'),
+                                        _clockInTimeToday != null
+                                            ? _clockInTimeToday!.substring(
+                                                11,
+                                                16,
+                                              )
+                                            : '--:--',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: scadaNormal,
+                                          fontFamily: 'monospace',
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -215,13 +372,30 @@ class _NotesViewState extends State<NotesView> {
                                     border: Border.all(color: scadaBorder),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Jam Pulang', style: TextStyle(fontSize: 11, color: scadaTextSecondary)),
+                                      const Text(
+                                        'Jam Pulang',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: scadaTextSecondary,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        _clockOutTimeToday != null ? _clockOutTimeToday!.substring(11, 16) : '--:--',
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: scadaNormal, fontFamily: 'monospace'),
+                                        _clockOutTimeToday != null
+                                            ? _clockOutTimeToday!.substring(
+                                                11,
+                                                16,
+                                              )
+                                            : '--:--',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: scadaNormal,
+                                          fontFamily: 'monospace',
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -237,18 +411,36 @@ class _NotesViewState extends State<NotesView> {
                                 child: SizedBox(
                                   height: 44,
                                   child: FilledButton.icon(
-                                    onPressed: (_isClockingIn || _clockInTimeToday != null) ? null : _handleClockIn,
+                                    onPressed:
+                                        (_isClockingIn ||
+                                            _clockInTimeToday != null)
+                                        ? null
+                                        : _handleClockIn,
                                     style: FilledButton.styleFrom(
                                       backgroundColor: scadaNormal,
                                       foregroundColor: Colors.black,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                     ),
                                     icon: _isClockingIn
-                                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.black,
+                                            ),
+                                          )
                                         : const Icon(Icons.login, size: 18),
                                     label: Text(
-                                      _clockInTimeToday != null ? 'SUDAH MASUK' : 'ABSEN MASUK',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                      _clockInTimeToday != null
+                                          ? 'SUDAH MASUK'
+                                          : 'ABSEN MASUK',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -259,22 +451,40 @@ class _NotesViewState extends State<NotesView> {
                                 child: SizedBox(
                                   height: 44,
                                   child: OutlinedButton.icon(
-                                    onPressed: (_isClockingOut || _clockInTimeToday == null || _clockOutTimeToday != null)
+                                    onPressed:
+                                        (_isClockingOut ||
+                                            _clockInTimeToday == null ||
+                                            _clockOutTimeToday != null)
                                         ? null
                                         : _handleClockOut,
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: scadaNormal,
-                                      side: const BorderSide(color: scadaNormal, width: 1.5),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      side: const BorderSide(
+                                        color: scadaNormal,
+                                        width: 1.5,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                     ),
                                     icon: _isClockingOut
-                                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: scadaNormal))
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: scadaNormal,
+                                            ),
+                                          )
                                         : const Icon(Icons.logout, size: 18),
                                     label: Text(
                                       _clockOutTimeToday != null
                                           ? 'SUDAH PULANG'
                                           : 'ABSEN PULANG',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -303,7 +513,11 @@ class _NotesViewState extends State<NotesView> {
                       ),
                       Text(
                         '${_attendances.length} Data',
-                        style: const TextStyle(color: scadaNormal, fontSize: 12, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: scadaNormal,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -315,11 +529,18 @@ class _NotesViewState extends State<NotesView> {
                         padding: EdgeInsets.all(32.0),
                         child: Column(
                           children: [
-                            Icon(Icons.assignment_late_outlined, size: 64, color: scadaTextSecondary),
+                            Icon(
+                              Icons.assignment_late_outlined,
+                              size: 64,
+                              color: scadaTextSecondary,
+                            ),
                             SizedBox(height: 12),
                             Text(
                               'Belum ada riwayat absensi.',
-                              style: TextStyle(color: scadaTextSecondary, fontSize: 14),
+                              style: TextStyle(
+                                color: scadaTextSecondary,
+                                fontSize: 14,
+                              ),
                             ),
                           ],
                         ),
@@ -347,15 +568,30 @@ class _NotesViewState extends State<NotesView> {
                                 color: scadaNormal.withAlpha(30),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.badge_outlined, color: scadaNormal, size: 20),
+                              child: const Icon(
+                                Icons.badge_outlined,
+                                color: scadaNormal,
+                                size: 20,
+                              ),
                             ),
                             title: Text(
                               item['user_name'] ?? 'Petugas SCADA',
-                              style: const TextStyle(fontWeight: FontWeight.bold, color: scadaTextPrimary, fontSize: 14),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: scadaTextPrimary,
+                                fontSize: 14,
+                              ),
                             ),
                             subtitle: Text(
-                              'Tanggal: ${item['date']} • Role: ${(item['user_role'] ?? 'teknisi').toUpperCase()}',
-                              style: const TextStyle(color: scadaTextSecondary, fontSize: 12),
+                              'Tanggal: ${item['date']} • Role: ${(item['user_role'] ?? 'teknisi').toUpperCase()}\n'
+                              'Masuk: ${item['clock_in_activity'] ?? '-'}\n'
+                              'Pulang: ${item['clock_out_activity'] ?? '-'}\n'
+                              'Kendala: ${(item['has_issue'] == true) ? (item['issue_solution'] ?? '-') : 'Tidak ada'}\n'
+                              'Besok: ${item['tomorrow_plan'] ?? '-'}',
+                              style: const TextStyle(
+                                color: scadaTextSecondary,
+                                fontSize: 12,
+                              ),
                             ),
                             trailing: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -363,12 +599,21 @@ class _NotesViewState extends State<NotesView> {
                               children: [
                                 Text(
                                   'Masuk: ${item['clock_in_at'] != null ? item['clock_in_at'].toString().substring(11, 16) : "-"}',
-                                  style: const TextStyle(color: scadaNormal, fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: scadaNormal,
+                                    fontSize: 11,
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Pulang: ${item['clock_out_at'] != null ? item['clock_out_at'].toString().substring(11, 16) : "-"}',
-                                  style: const TextStyle(color: scadaTextSecondary, fontSize: 11, fontFamily: 'monospace'),
+                                  style: const TextStyle(
+                                    color: scadaTextSecondary,
+                                    fontSize: 11,
+                                    fontFamily: 'monospace',
+                                  ),
                                 ),
                               ],
                             ),

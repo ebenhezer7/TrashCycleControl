@@ -19,18 +19,27 @@
             <p class="text-secondary">Portal Demo QR Code Perangkat Daur Ulang untuk Pemindaian Kamera Mobile</p>
         </div>
 
+        @php
+            $qrFiles = [
+                1 => 'device-1-incinerator.png',
+                2 => 'device-2-composter.png',
+                3 => 'device-3-pirolisis.png',
+            ];
+        @endphp
         <div class="row justify-content-center g-4">
             @foreach($devices as $device)
+            @php $payload = 'TRASHCYCLE-DEVICE-' . $device->id; @endphp
             <div class="col-md-4">
                 <div class="card h-100 text-center p-4">
                     <h4 class="fw-bold text-light mb-1">{{ $device->name }}</h4>
                     <span class="badge qr-badge mb-3 align-self-center px-3 py-2">Tipe: {{ $device->type }}</span>
                     <div class="my-3">
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={{ $device->qr_code ?? ('TRASHCYCLE-DEVICE-' . $device->id) }}"
+                        <img src="{{ asset('qr-codes/' . ($qrFiles[$device->id] ?? '')) }}"
                              alt="QR Code {{ $device->name }}"
                              class="qr-img img-fluid">
                     </div>
-                    <p class="font-monospace text-info mb-0">Kode: {{ $device->qr_code ?? ('TRASHCYCLE-DEVICE-' . $device->id) }}</p>
+                    <p class="text-light mb-1">ID Perangkat: <strong>{{ $device->id }}</strong></p>
+                    <p class="font-monospace text-info mb-0">Payload: {{ $payload }}</p>
                     <small class="text-secondary">Scan via tab "Scan QR" di aplikasi mobile</small>
                 </div>
             </div>

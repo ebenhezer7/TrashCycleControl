@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
+
 import '../../../core/constants/scada_colors.dart';
+import '../../../core/network/api_service.dart';
+import '../../dashboard/presentation/device_detail_view.dart';
 
 /// Halaman Pemindai Kamera QR Code Alat Daur Ulang.
 class ScannerView extends StatefulWidget {
@@ -11,11 +14,16 @@ class ScannerView extends StatefulWidget {
   State<ScannerView> createState() => _ScannerViewState();
 }
 
-class _ScannerViewState extends State<ScannerView> {
-  final MobileScannerController _controller = MobileScannerController();
+class _ScannerViewState extends State<ScannerView> with WidgetsBindingObserver {
+  final MobileScannerController _controller = MobileScannerController(
+    autoStart: false,
+  );
+  final ApiService _apiService = ApiService();
   PermissionStatus _cameraPermissionStatus = PermissionStatus.denied;
   bool _isCheckingPermission = true;
   bool _isScanned = false;
+  bool _isControllerRunning = false;
+  String? _scannerError;
 
   static const Color scadaBg = ScadaColors.scadaBg;
   static const Color scadaAppBarBg = ScadaColors.scadaAppBarBg;
@@ -27,6 +35,7 @@ class _ScannerViewState extends State<ScannerView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkPermission();
   }
 
@@ -39,10 +48,99 @@ class _ScannerViewState extends State<ScannerView> {
       _cameraPermissionStatus = status;
       _isCheckingPermission = false;
     });
+    if (status.isGranted) await _startScanner();
+  }
+
+  Future<void> _startScanner() async {
+    if (_isControllerRunning || !mounted || !_cameraPermissionStatus.isGranted)
+      return;
+    try {
+      await _controller.start();
+      if (mounted)
+        setState(() {
+          _isControllerRunning = true;
+          _scannerError = null;
+        });
+    } on MobileScannerException catch (error) {
+      if (mounted)
+        setState(
+          () => _scannerError =
+              '${error.errorCode}: ${error.errorDetails ?? 'Detail tidak tersedia'}',
+        );
+    } catch (error) {
+      if (mounted) setState(() => _scannerError = error.toString());
+    }
+  }
+
+  Future<void> _stopScanner() async {
+    if (!_isControllerRunning) return;
+    await _controller.stop();
+    _isControllerRunning = false;
+  }
+
+  Future<void> _handleScan(String code) async {
+    await _stopScanner();
+    try {
+      final devices = await _apiService.fetchDevices();
+      final match = RegExp(
+        r'TRASHCYCLE-DEVICE-(\d+)',
+        caseSensitive: false,
+      ).firstMatch(code);
+      final id =
+          match?.group(1) ?? RegExp(r'\b(\d+)\b').firstMatch(code)?.group(1);
+      final device = id == null
+          ? null
+          : devices.where((item) => item.id == id).firstOrNull;
+
+      if (!mounted) return;
+      if (device == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'QR tidak dikenali sebagai device TrashCycleControl.',
+            ),
+            backgroundColor: scadaAlert,
+          ),
+        );
+        setState(() => _isScanned = false);
+        await _startScanner();
+        return;
+      }
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DeviceDetailView(device: device)),
+      );
+      if (!mounted) return;
+      setState(() => _isScanned = false);
+      await _startScanner();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka device: $error'),
+          backgroundColor: scadaAlert,
+        ),
+      );
+      setState(() => _isScanned = false);
+      await _startScanner();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startScanner();
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _stopScanner();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopScanner();
     _controller.dispose();
     super.dispose();
   }
@@ -111,7 +209,11 @@ class _ScannerViewState extends State<ScannerView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.no_photography_outlined, size: 64, color: scadaAlert),
+              const Icon(
+                Icons.no_photography_outlined,
+                size: 64,
+                color: scadaAlert,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'IZIN KAMERA DIBLOKIR',
@@ -140,7 +242,10 @@ class _ScannerViewState extends State<ScannerView> {
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.pop(context, null),
-                child: const Text('BATALKAN', style: TextStyle(color: scadaTextSecondary)),
+                child: const Text(
+                  'BATALKAN',
+                  style: TextStyle(color: scadaTextSecondary),
+                ),
               ),
             ],
           ),
@@ -156,7 +261,11 @@ class _ScannerViewState extends State<ScannerView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.camera_alt_outlined, size: 64, color: scadaAlert),
+              const Icon(
+                Icons.camera_alt_outlined,
+                size: 64,
+                color: scadaAlert,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'IZIN KAMERA DITOLAK',
@@ -185,7 +294,10 @@ class _ScannerViewState extends State<ScannerView> {
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.pop(context, null),
-                child: const Text('BATALKAN', style: TextStyle(color: scadaTextSecondary)),
+                child: const Text(
+                  'BATALKAN',
+                  style: TextStyle(color: scadaTextSecondary),
+                ),
               ),
             ],
           ),
@@ -194,18 +306,24 @@ class _ScannerViewState extends State<ScannerView> {
     }
 
     // 4. Granted State (Render Live Camera Scanner)
+    if (_scannerError != null) {
+      return _scannerErrorView();
+    }
+
     return Stack(
       children: [
         MobileScanner(
           controller: _controller,
+          errorBuilder: (context, error, child) => _scannerErrorView(
+            '${error.errorCode}: ${error.errorDetails ?? 'Detail tidak tersedia'}',
+          ),
           onDetect: (capture) {
             if (_isScanned) return;
             final List<Barcode> barcodes = capture.barcodes;
             for (final barcode in barcodes) {
               if (barcode.rawValue != null && barcode.rawValue!.isNotEmpty) {
                 setState(() => _isScanned = true);
-                final code = barcode.rawValue!;
-                Navigator.pop(context, code);
+                _handleScan(barcode.rawValue!);
                 break;
               }
             }
@@ -241,6 +359,48 @@ class _ScannerViewState extends State<ScannerView> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _scannerErrorView([String? details]) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.no_photography_outlined,
+              size: 64,
+              color: scadaAlert,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'KAMERA TIDAK DAPAT DIBUKA',
+              style: TextStyle(
+                color: scadaTextPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              details ?? _scannerError ?? 'Terjadi kesalahan pada kamera.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: scadaTextSecondary),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () async {
+                setState(() => _scannerError = null);
+                await _stopScanner();
+                await _startScanner();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('COBA LAGI'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

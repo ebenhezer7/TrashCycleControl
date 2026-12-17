@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Device;
 use App\Models\SensorLog;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -116,6 +117,67 @@ class ApiAuthAndEndpointsTest extends TestCase
                 'status' => 'success',
                 'data' => [],
             ]);
+    }
+
+    /** @test */
+    public function devices_endpoint_uses_latest_sensor_log_by_created_at_then_id()
+    {
+        $device = Device::create([
+            'name' => 'Smart Composter',
+            'type' => 'Composter',
+            'status' => 'operational',
+        ]);
+
+        $latestTimestamp = Carbon::parse('2026-12-17 12:00:00');
+
+        SensorLog::create([
+            'device_id' => $device->id,
+            'temperature' => 30.1,
+            'humidity' => 61.1,
+            'soil_moisture' => 41.1,
+            'distance' => 21.1,
+            'pressure' => 0.11,
+            'alert_status' => 'Normal',
+            'created_at' => $latestTimestamp,
+            'updated_at' => $latestTimestamp,
+        ]);
+
+        SensorLog::create([
+            'device_id' => $device->id,
+            'temperature' => 20.2,
+            'humidity' => 52.2,
+            'soil_moisture' => 32.2,
+            'distance' => 22.2,
+            'pressure' => 0.22,
+            'alert_status' => 'Kelembapan Rendah',
+            'created_at' => Carbon::parse('2026-12-17 11:00:00'),
+            'updated_at' => Carbon::parse('2026-12-17 11:00:00'),
+        ]);
+
+        $latest = SensorLog::create([
+            'device_id' => $device->id,
+            'temperature' => 40.3,
+            'humidity' => 63.3,
+            'soil_moisture' => 43.3,
+            'distance' => 23.3,
+            'pressure' => 0.33,
+            'alert_status' => 'Normal',
+            'created_at' => $latestTimestamp,
+            'updated_at' => $latestTimestamp,
+        ]);
+
+        foreach (['/api/devices', '/api/v1/devices'] as $path) {
+            $response = $this->getJson($path)->assertOk();
+            $deviceData = collect($response->json('data'))->firstWhere('id', (string) $device->id);
+
+            $this->assertSame($latest->id, $deviceData['latest_log']['id']);
+            $this->assertSame(40.3, $deviceData['current_temperature']);
+            $this->assertSame(63.3, $deviceData['current_humidity']);
+            $this->assertSame(0.33, $deviceData['current_pressure']);
+            $this->assertSame(43.3, $deviceData['soil_moisture']);
+            $this->assertSame(23.3, $deviceData['distance']);
+            $this->assertSame('Normal', $deviceData['alert_status']);
+        }
     }
 
     /** @test */

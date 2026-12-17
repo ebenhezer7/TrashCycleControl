@@ -1,300 +1,192 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/scada_colors.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Halaman Kelola Pengguna / Petugas Lapangan.
+import '../../../core/constants/scada_colors.dart';
+import '../../../core/network/api_service.dart';
+
 class UserManagementView extends StatefulWidget {
   const UserManagementView({super.key});
-
   @override
   State<UserManagementView> createState() => _UserManagementViewState();
 }
 
 class _UserManagementViewState extends State<UserManagementView> {
-  static const Color scadaBg = ScadaColors.scadaBg;
-  static const Color scadaAppBarBg = ScadaColors.scadaAppBarBg;
-  static const Color scadaCardBg = ScadaColors.scadaCardBg;
-  static const Color scadaBorder = ScadaColors.scadaBorder;
-  static const Color scadaNormal = ScadaColors.scadaNormal;
-  static const Color scadaAlert = ScadaColors.scadaAlert;
-  static const Color scadaTextPrimary = ScadaColors.scadaTextPrimary;
-  static const Color scadaTextSecondary = ScadaColors.scadaTextSecondary;
+  final _api = ApiService();
+  List<Map<String, dynamic>> _users = [];
+  bool _loading = true;
+  static const bg = ScadaColors.scadaBg,
+      appBar = ScadaColors.scadaAppBarBg,
+      card = ScadaColors.scadaCardBg;
+  static const normal = ScadaColors.scadaNormal,
+      text = ScadaColors.scadaTextPrimary,
+      secondary = ScadaColors.scadaTextSecondary;
 
-  final List<Map<String, String>> _users = [
-    {
-      'name': 'Budi Santoso',
-      'email': 'budi.santoso@trashcycle.com',
-      'role': 'Petugas Lapangan',
-      'status': 'Aktif',
-    },
-    {
-      'name': 'Siti Aminah',
-      'email': 'siti.aminah@trashcycle.com',
-      'role': 'Supervisor SCADA',
-      'status': 'Aktif',
-    },
-    {
-      'name': 'Rudi Hermawan',
-      'email': 'rudi.hermawan@trashcycle.com',
-      'role': 'Teknisi Mesin',
-      'status': 'Aktif',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
 
-  void _showAddUserDialog() {
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
-    final roleController = TextEditingController(text: 'Petugas Lapangan');
-    final formKey = GlobalKey<FormState>();
-    bool isSaving = false;
+  Future<void> _loadUsers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final role = (prefs.getString('user_role') ?? '').toLowerCase();
+    if (role != 'admin' && role != 'superadmin') {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    final users = await _api.fetchUsers();
+    if (mounted)
+      setState(() {
+        _users = users;
+        _loading = false;
+      });
+  }
 
-    showDialog(
+  Future<void> _addUser() async {
+    final name = TextEditingController(),
+        email = TextEditingController(),
+        password = TextEditingController();
+    String role = 'teknisi';
+    final key = GlobalKey<FormState>();
+    final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            backgroundColor: scadaCardBg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: scadaBorder),
-            ),
-            title: const Text(
-              'TAMBAH USER BARU',
-              style: TextStyle(
-                color: scadaTextPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Tambah User'),
+          content: Form(
+            key: key,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'Nama'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  TextFormField(
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) => v == null || !v.contains('@')
+                        ? 'Email tidak valid'
+                        : null,
+                  ),
+                  TextFormField(
+                    controller: password,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password'),
+                    validator: (v) =>
+                        v == null || v.length < 6 ? 'Minimal 6 karakter' : null,
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: role,
+                    decoration: const InputDecoration(labelText: 'Role'),
+                    items:
+                        const ['teknisi', 'supervisor', 'admin', 'superadmin']
+                            .map(
+                              (r) => DropdownMenuItem(value: r, child: Text(r)),
+                            )
+                            .toList(),
+                    onChanged: (v) => setDialogState(() => role = v!),
+                  ),
+                ],
               ),
             ),
-            content: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: nameController,
-                      style: const TextStyle(color: scadaTextPrimary),
-                      decoration: InputDecoration(
-                        labelText: 'Nama Lengkap',
-                        labelStyle: const TextStyle(color: scadaTextSecondary),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaNormal, width: 2),
-                        ),
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Nama wajib diisi' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(color: scadaTextPrimary),
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        labelStyle: const TextStyle(color: scadaTextSecondary),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaNormal, width: 2),
-                        ),
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Email wajib diisi' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: roleController,
-                      style: const TextStyle(color: scadaTextPrimary),
-                      decoration: InputDecoration(
-                        labelText: 'Peran / Jabatan',
-                        labelStyle: const TextStyle(color: scadaTextSecondary),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: scadaNormal, width: 2),
-                        ),
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Peran wajib diisi' : null,
-                    ),
-                  ],
-                ),
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('BATAL'),
             ),
-            actions: [
-              TextButton(
-                onPressed: isSaving ? null : () => Navigator.pop(context),
-                child: const Text('BATAL', style: TextStyle(color: scadaTextSecondary)),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: scadaNormal,
-                  foregroundColor: Colors.black,
-                ),
-                onPressed: isSaving
-                    ? null
-                    : () {
-                        if (!formKey.currentState!.validate()) return;
-                        setDialogState(() => isSaving = true);
-
-                        setState(() {
-                          _users.add({
-                            'name': nameController.text.trim(),
-                            'email': emailController.text.trim(),
-                            'role': roleController.text.trim(),
-                            'status': 'Aktif',
-                          });
-                        });
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('User baru berhasil ditambahkan!'),
-                            backgroundColor: scadaNormal,
-                          ),
-                        );
-                      },
-                child: isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.black,
-                        ),
-                      )
-                    : const Text('SIMPAN'),
-              ),
-            ],
-          );
-        },
+            FilledButton(
+              onPressed: () {
+                if (key.currentState!.validate())
+                  Navigator.pop(context, {
+                    'name': name.text.trim(),
+                    'email': email.text.trim(),
+                    'password': password.text,
+                    'role': role,
+                  });
+              },
+              child: const Text('SIMPAN'),
+            ),
+          ],
+        ),
       ),
     );
+    if (result == null || !mounted) return;
+    final response = await _api.createUser(
+      result['name']!,
+      result['email']!,
+      result['password']!,
+      result['role']!,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(response['message'] ?? ''),
+        backgroundColor: response['success'] == true ? normal : Colors.red,
+      ),
+    );
+    if (response['success'] == true) _loadUsers();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: scadaBg,
+      backgroundColor: bg,
       appBar: AppBar(
         title: const Text(
-          'KELOLA USER',
-          style: TextStyle(
-            color: scadaTextPrimary,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.0,
-            fontSize: 18,
-          ),
+          'MANAJEMEN USER',
+          style: TextStyle(color: text, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
-        backgroundColor: scadaAppBarBg,
-        elevation: 4,
-      ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16.0),
-        itemCount: _users.length,
-        itemBuilder: (context, index) {
-          final user = _users[index];
-          return Card(
-            elevation: 4,
-            color: scadaCardBg,
-            margin: const EdgeInsets.only(bottom: 12.0),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: scadaBorder),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: scadaNormal.withAlpha(30),
-                    child: Text(
-                      user['name']![0].toUpperCase(),
-                      style: const TextStyle(
-                        color: scadaNormal,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user['name']!,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: scadaTextPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          user['email']!,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: scadaTextSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: scadaNormal.withAlpha(25),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: scadaNormal.withAlpha(80)),
-                          ),
-                          child: Text(
-                            user['role']!,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: scadaNormal,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: scadaAlert),
-                    onPressed: () {
-                      setState(() {
-                        _users.removeAt(index);
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('User berhasil dihapus.'),
-                          backgroundColor: scadaAlert,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+        backgroundColor: appBar,
+        actions: [
+          IconButton(
+            onPressed: _loadUsers,
+            icon: const Icon(Icons.refresh, color: normal),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddUserDialog,
-        backgroundColor: scadaNormal,
+        onPressed: _addUser,
+        backgroundColor: normal,
         foregroundColor: Colors.black,
-        icon: const Icon(Icons.person_add_alt_1_outlined),
-        label: const Text(
-          'TAMBAH USER BARU',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        icon: const Icon(Icons.person_add),
+        label: const Text('TAMBAH USER'),
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: normal))
+          : RefreshIndicator(
+              onRefresh: _loadUsers,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _users.length,
+                itemBuilder: (context, i) {
+                  final user = _users[i];
+                  return Card(
+                    color: card,
+                    child: ListTile(
+                      leading: const Icon(Icons.person, color: normal),
+                      title: Text(
+                        user['name']?.toString() ?? '-',
+                        style: const TextStyle(
+                          color: text,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${user['email'] ?? '-'}\nRole: ${(user['role'] ?? 'teknisi').toString().toUpperCase()}',
+                        style: const TextStyle(color: secondary),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
     );
   }
 }

@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.trashcycle_control"
-        // Atur minSdk minimal 21 agar kompatibel dengan mobile_scanner dan flutter_local_notifications
+        // mobile_scanner dan permission_handler membutuhkan Android API level 21+.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
