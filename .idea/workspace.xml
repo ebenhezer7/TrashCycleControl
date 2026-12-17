@@ -4,13 +4,7 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a9991d44-7ed1-47eb-980b-efbeecae34a1" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/mobile/android/app/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/android/app/src/main/AndroidManifest.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/mobile/lib/core/network/api_service.dart" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/lib/core/network/api_service.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/mobile/lib/features/scanner/presentation/scanner_view.dart" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/lib/features/scanner/presentation/scanner_view.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/mobile/lib/features/shift_notes/presentation/notes_view.dart" beforeDir="false" afterPath="$PROJECT_DIR$/mobile/lib/features/shift_notes/presentation/notes_view.dart" afterDir="false" />
-    </list>
+    <list default="true" id="a9991d44-7ed1-47eb-980b-efbeecae34a1" name="Changes" comment="" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
